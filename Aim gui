@@ -1,0 +1,543 @@
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local Camera = workspace.CurrentCamera
+
+--==================================================
+-- SETTINGS
+--==================================================
+
+local LOCK_ENABLED = false
+local SHOW_FOV = true
+
+local FOV = 180
+local MAX_DISTANCE = 500
+
+local AIM_PARTS = {
+	"Head",
+	"UpperTorso",
+	"Torso",
+	"HumanoidRootPart"
+}
+
+local AIM_INDEX = 1
+local Target = nil
+
+--==================================================
+-- GUI
+--==================================================
+
+local old = PlayerGui:FindFirstChild("PVP_TARGET_LOCK")
+
+if old then
+	old:Destroy()
+end
+
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "PVP_TARGET_LOCK"
+Gui.ResetOnSpawn = false
+Gui.IgnoreGuiInset = true
+Gui.DisplayOrder = 999999
+Gui.Parent = PlayerGui
+
+--==================================================
+-- FOV CIRCLE
+--==================================================
+
+local Circle = Instance.new("Frame")
+Circle.AnchorPoint = Vector2.new(0.5, 0.5)
+Circle.Position = UDim2.fromScale(0.5, 0.5)
+Circle.Size = UDim2.fromOffset(FOV * 2, FOV * 2)
+Circle.BackgroundTransparency = 1
+Circle.BorderSizePixel = 0
+Circle.Parent = Gui
+
+local CircleCorner = Instance.new("UICorner")
+CircleCorner.CornerRadius = UDim.new(1, 0)
+CircleCorner.Parent = Circle
+
+local CircleStroke = Instance.new("UIStroke")
+CircleStroke.Thickness = 2
+CircleStroke.Parent = Circle
+
+--==================================================
+-- MAIN
+--==================================================
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(310, 330)
+Main.Position = UDim2.new(0.5, -155, 0.5, -165)
+Main.BackgroundColor3 = Color3.fromRGB(25,25,32)
+Main.BorderSizePixel = 0
+Main.Active = true
+Main.Parent = Gui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0,12)
+MainCorner.Parent = Main
+
+--==================================================
+-- TITLE
+--==================================================
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1,-60,0,45)
+Title.Position = UDim2.fromOffset(12,5)
+Title.BackgroundTransparency = 1
+Title.Text = "🎯 PVP TARGET LOCK"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.TextSize = 19
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Main
+
+--==================================================
+-- CLOSE
+--==================================================
+
+local Close = Instance.new("TextButton")
+Close.Size = UDim2.fromOffset(38,38)
+Close.Position = UDim2.new(1,-48,0,8)
+Close.BackgroundColor3 = Color3.fromRGB(180,50,50)
+Close.BorderSizePixel = 0
+Close.Text = "X"
+Close.TextColor3 = Color3.new(1,1,1)
+Close.TextSize = 16
+Close.Font = Enum.Font.GothamBold
+Close.Parent = Main
+
+Instance.new("UICorner",Close).CornerRadius =
+	UDim.new(0,8)
+
+local Open = Instance.new("TextButton")
+Open.Size = UDim2.fromOffset(110,45)
+Open.Position = UDim2.fromOffset(15,15)
+Open.BackgroundColor3 = Color3.fromRGB(40,40,50)
+Open.BorderSizePixel = 0
+Open.Text = "OPEN LOCK"
+Open.TextColor3 = Color3.new(1,1,1)
+Open.TextSize = 14
+Open.Font = Enum.Font.GothamBold
+Open.Visible = false
+Open.Parent = Gui
+
+Instance.new("UICorner",Open).CornerRadius =
+	UDim.new(0,8)
+
+Close.MouseButton1Click:Connect(function()
+	Main.Visible = false
+	Open.Visible = true
+end)
+
+Open.MouseButton1Click:Connect(function()
+	Main.Visible = true
+	Open.Visible = false
+end)
+
+--==================================================
+-- BUTTON CREATOR
+--==================================================
+
+local function MakeButton(Text,Y)
+
+	local Button = Instance.new("TextButton")
+	Button.Size = UDim2.new(1,-30,0,45)
+	Button.Position = UDim2.fromOffset(15,Y)
+	Button.BackgroundColor3 = Color3.fromRGB(48,48,60)
+	Button.BorderSizePixel = 0
+	Button.Text = Text
+	Button.TextColor3 = Color3.new(1,1,1)
+	Button.TextSize = 14
+	Button.Font = Enum.Font.GothamBold
+	Button.Parent = Main
+
+	Instance.new("UICorner",Button).CornerRadius =
+		UDim.new(0,8)
+
+	return Button
+end
+
+--==================================================
+-- LOCK BUTTON
+--==================================================
+
+local LockButton = MakeButton(
+	"TARGET LOCK : OFF",
+	55
+)
+
+LockButton.MouseButton1Click:Connect(function()
+
+	LOCK_ENABLED = not LOCK_ENABLED
+
+	if LOCK_ENABLED then
+		LockButton.Text = "TARGET LOCK : ON"
+	else
+		LockButton.Text = "TARGET LOCK : OFF"
+		Target = nil
+	end
+
+end)
+
+--==================================================
+-- FOV BUTTON
+--==================================================
+
+local FOV_VALUES = {
+	75,100,150,180,225,300,400
+}
+
+local FOV_INDEX = 4
+
+local FOVButton = MakeButton(
+	"FOV : "..FOV_VALUES[FOV_INDEX],
+	105
+)
+
+FOVButton.MouseButton1Click:Connect(function()
+
+	FOV_INDEX += 1
+
+	if FOV_INDEX > #FOV_VALUES then
+		FOV_INDEX = 1
+	end
+
+	FOV = FOV_VALUES[FOV_INDEX]
+
+	FOVButton.Text = "FOV : "..FOV
+
+	Circle.Size =
+		UDim2.fromOffset(FOV*2,FOV*2)
+
+end)
+
+--==================================================
+-- AIM PART
+--==================================================
+
+local AimButton = MakeButton(
+	"AIM PART : HEAD",
+	155
+)
+
+AimButton.MouseButton1Click:Connect(function()
+
+	AIM_INDEX += 1
+
+	if AIM_INDEX > #AIM_PARTS then
+		AIM_INDEX = 1
+	end
+
+	AimButton.Text =
+		"AIM PART : "
+		..string.upper(AIM_PARTS[AIM_INDEX])
+
+end)
+
+--==================================================
+-- FOV CIRCLE
+--==================================================
+
+local CircleButton = MakeButton(
+	"FOV CIRCLE : ON",
+	205
+)
+
+CircleButton.MouseButton1Click:Connect(function()
+
+	SHOW_FOV = not SHOW_FOV
+
+	Circle.Visible = SHOW_FOV
+
+	CircleButton.Text =
+		"FOV CIRCLE : "
+		..(SHOW_FOV and "ON" or "OFF")
+
+end)
+
+--==================================================
+-- STATUS
+--==================================================
+
+local Status = MakeButton(
+	"TARGET : NONE",
+	255
+)
+
+Status.Active = false
+
+--==================================================
+-- GET AIM PART
+--==================================================
+
+local function GetAimPart(Character)
+
+	for i = AIM_INDEX,#AIM_PARTS do
+
+		local Part =
+			Character:FindFirstChild(
+				AIM_PARTS[i]
+			)
+
+		if Part and Part:IsA("BasePart") then
+			return Part
+		end
+
+	end
+
+	for _,Name in ipairs(AIM_PARTS) do
+
+		local Part =
+			Character:FindFirstChild(Name)
+
+		if Part and Part:IsA("BasePart") then
+			return Part
+		end
+
+	end
+
+	return nil
+end
+
+--==================================================
+-- FIND PLAYER
+--==================================================
+
+local function FindTarget()
+
+	local BestPlayer = nil
+	local BestDistance = math.huge
+
+	local Center = Vector2.new(
+		Camera.ViewportSize.X / 2,
+		Camera.ViewportSize.Y / 2
+	)
+
+	local MyCharacter = LocalPlayer.Character
+
+	if not MyCharacter then
+		return nil
+	end
+
+	local MyRoot =
+		MyCharacter:FindFirstChild(
+			"HumanoidRootPart"
+		)
+
+	if not MyRoot then
+		return nil
+	end
+
+	for _,Player in ipairs(
+		Players:GetPlayers()
+	) do
+
+		if Player == LocalPlayer then
+			continue
+		end
+
+		local Character =
+			Player.Character
+
+		if not Character then
+			continue
+		end
+
+		local Humanoid =
+			Character:FindFirstChildOfClass(
+				"Humanoid"
+			)
+
+		if not Humanoid
+			or Humanoid.Health <= 0 then
+			continue
+		end
+
+		local Part =
+			GetAimPart(Character)
+
+		if not Part then
+			continue
+		end
+
+		local WorldDistance =
+			(Part.Position -
+			MyRoot.Position).Magnitude
+
+		if WorldDistance > MAX_DISTANCE then
+			continue
+		end
+
+		local ScreenPosition,OnScreen =
+			Camera:WorldToViewportPoint(
+				Part.Position
+			)
+
+		if not OnScreen then
+			continue
+		end
+
+		local ScreenPoint =
+			Vector2.new(
+				ScreenPosition.X,
+				ScreenPosition.Y
+			)
+
+		local ScreenDistance =
+			(ScreenPoint-Center).Magnitude
+
+		if ScreenDistance <= FOV
+			and ScreenDistance < BestDistance then
+
+			BestDistance = ScreenDistance
+			BestPlayer = Player
+
+		end
+
+	end
+
+	return BestPlayer
+end
+
+--==================================================
+-- CAMERA LOCK
+--==================================================
+
+RunService:BindToRenderStep(
+	"PvPTargetLock",
+	Enum.RenderPriority.Camera.Value + 1,
+	function()
+
+		if not LOCK_ENABLED then
+			return
+		end
+
+		-- Nếu target không còn hợp lệ
+		if not Target
+			or not Target.Character then
+
+			Target = FindTarget()
+
+		end
+
+		if not Target then
+
+			Status.Text = "TARGET : NONE"
+			return
+
+		end
+
+		local Character =
+			Target.Character
+
+		local Humanoid =
+			Character:FindFirstChildOfClass(
+				"Humanoid"
+			)
+
+		local Part =
+			GetAimPart(Character)
+
+		if not Humanoid
+			or Humanoid.Health <= 0
+			or not Part then
+
+			Target = FindTarget()
+			return
+
+		end
+
+		-- Camera nhìn về target
+		local CameraPosition =
+			Camera.CFrame.Position
+
+		Camera.CFrame =
+			CFrame.lookAt(
+				CameraPosition,
+				Part.Position
+			)
+
+		Status.Text =
+			"TARGET : "
+			..Target.DisplayName
+
+	end
+)
+
+--==================================================
+-- MOBILE DRAG
+--==================================================
+
+local Dragging = false
+local DragStart
+local StartPosition
+
+Title.InputBegan:Connect(function(Input)
+
+	if Input.UserInputType ==
+		Enum.UserInputType.Touch
+		or Input.UserInputType ==
+		Enum.UserInputType.MouseButton1 then
+
+		Dragging = true
+		DragStart = Input.Position
+		StartPosition = Main.Position
+
+	end
+
+end)
+
+UIS.InputChanged:Connect(function(Input)
+
+	if not Dragging then
+		return
+	end
+
+	if Input.UserInputType ==
+		Enum.UserInputType.Touch
+		or Input.UserInputType ==
+		Enum.UserInputType.MouseMovement then
+
+		local Delta =
+			Input.Position - DragStart
+
+		Main.Position = UDim2.new(
+			StartPosition.X.Scale,
+			StartPosition.X.Offset + Delta.X,
+
+			StartPosition.Y.Scale,
+			StartPosition.Y.Offset + Delta.Y
+		)
+
+	end
+
+end)
+
+UIS.InputEnded:Connect(function(Input)
+
+	if Input.UserInputType ==
+		Enum.UserInputType.Touch
+		or Input.UserInputType ==
+		Enum.UserInputType.MouseButton1 then
+
+		Dragging = false
+
+	end
+
+end)
+
+--==================================================
+-- START
+--==================================================
+
+Main.Visible = true
+Open.Visible = false
+Circle.Visible = true
+
+print(
+	"[PVP TARGET LOCK] LOADED - "
+	..game.Name
+)
